@@ -18,6 +18,21 @@
  *
  * Reads only: the lanes, the UI registers and the engine's playhead (maq_*). Integer only. */
 
+/* ------------------------------------------------------------- clip --- */
+/* Every page's drawing goes through these two (UNDERTOW): only the rows above ui_clip_y reach the panel, so what a held
+ * button shows along the bottom (ui_page_draw.c pu_draw_hold) is not drawn over, frame after frame, by the page. */
+static uint32_t ui_clip_y = 240;
+static void ui_blit(uint32_t x, uint32_t y)          /* cv_blit */
+{
+    if (y < ui_clip_y)
+        lcd_blit(x, y, cv_w, cv_h < ui_clip_y - y ? cv_h : ui_clip_y - y, cv_px);
+}
+static void ui_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)      /* lcd_fill */
+{
+    if (y < ui_clip_y)
+        lcd_fill(x, y, w, h < ui_clip_y - y ? h : ui_clip_y - y, c);
+}
+
 /* ----------------------------------------------------------- palette --- */
 /* Spec 3: orange on black or red on black; white only for the selected text (the footer field under the Select Encoder
  * cursor). MID and DIM are TEXT at 70 % and 42 %, SEL (the cursor chip) THEME at 45 %. 2026-10-16: one palette for
@@ -448,7 +463,7 @@ static void sq_draw_head(const UIStateMachine *sm, const MaqSeq *q)
         b[k++] = ' '; b[k++] = 'B'; b[k++] = 'P'; b[k++] = 'M'; b[k] = '\0';
         sq_text_r(SQ_HEAD_R, y, &AF_S, b, SQC(MID), SQC(BG));
     }
-    cv_blit(0, SQ_HEAD_Y);
+    ui_blit(0, SQ_HEAD_Y);
 }
 
 /* ------------------------------------------------------------- knobs --- */
@@ -478,7 +493,7 @@ static void sq_draw_knobs(UIStateMachine *sm, const MaqSeq *q)
         sq_knob_card(k, SQ_KNOB_Y, info.label, sq_value_text(sm->lanes[l].event_type, ui_sm_seq_knob_get(sm, k), b),
                      SQC(MID), sq_knob_head(sm, q, k) ? SQC(ACCENT) : 0u);
     }
-    cv_blit(0, SQ_KNOB_Y);
+    ui_blit(0, SQ_KNOB_Y);
 }
 
 /* -------------------------------------------------------------- grid --- */
@@ -907,7 +922,7 @@ static void sq_draw_moon(uint32_t force)
     } else {
         sq_moon(SQ_MOON_W / 2, SQ_MOON_H / 2, 7, ph, lit, SQC(SURF));
     }
-    cv_blit(SQ_MOON_X, 0);
+    ui_blit(SQ_MOON_X, 0);
 }
 
 static void sq_lintel(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t seed);
@@ -1035,7 +1050,7 @@ static void sq_draw_grid(const UIStateMachine *sm, const MaqSeq *q, uint8_t l)
         cv_rect(fx, SQ_FRAME_Y, 1, SQ_FRAME_H, SQC(ACCENT));
         cv_rect(fx + SQ_STEP_PITCH - 1, SQ_FRAME_Y, 1, SQ_FRAME_H, SQC(ACCENT));
     }
-    cv_blit(0, (uint32_t)(SQ_LANE_Y + l * SQ_LANE_H));
+    ui_blit(0, (uint32_t)(SQ_LANE_Y + l * SQ_LANE_H));
 }
 
 /* ------------------------------------------------------------ footer --- */
@@ -1111,7 +1126,7 @@ static void sq_draw_foot(const UIStateMachine *sm, const MaqSeq *q, uint8_t l, u
         else
             sq_text_fit(x + lw, y, &AF_S, val[f], vc, bg, SQF_W[f] - lw);
     }
-    cv_blit((uint32_t)ox, (uint32_t)(SQ_LANE_Y + l * SQ_LANE_H + SQ_GRID_H));
+    ui_blit((uint32_t)ox, (uint32_t)(SQ_LANE_Y + l * SQ_LANE_H + SQ_GRID_H));
     sq_inv = SQINV_OFF;
 }
 
@@ -1120,12 +1135,12 @@ static void sq_draw_foot(const UIStateMachine *sm, const MaqSeq *q, uint8_t l, u
 static void sq_draw_gaps(void)
 {
     uint32_t l;
-    lcd_fill(0, SQ_HEAD_Y + SQ_HEAD_H, 240, SQ_KNOB_Y - SQ_HEAD_H, SQC(BG));
-    lcd_fill(0, SQ_KNOB_Y + SQ_KNOB_H, 240, SQ_LANE_Y - SQ_KNOB_Y - SQ_KNOB_H, SQC(BG));
+    ui_fill(0, SQ_HEAD_Y + SQ_HEAD_H, 240, SQ_KNOB_Y - SQ_HEAD_H, SQC(BG));
+    ui_fill(0, SQ_KNOB_Y + SQ_KNOB_H, 240, SQ_LANE_Y - SQ_KNOB_Y - SQ_KNOB_H, SQC(BG));
     for (l = 0; l + 1u < SEQ_NLANE; l++)
-        lcd_fill(0, SQ_LANE_Y + l * SQ_LANE_H + SQ_GRID_H + SQ_FOOT_H, 240, SQ_LANE_GAP, SQC(BG));
+        ui_fill(0, SQ_LANE_Y + l * SQ_LANE_H + SQ_GRID_H + SQ_FOOT_H, 240, SQ_LANE_GAP, SQC(BG));
 #if SQ_LANE_END < 240                                /* (the lanes reach the bottom: no band, and no empty fill) */
-    lcd_fill(0, SQ_LANE_END, 240, 240 - SQ_LANE_END, SQC(BG));
+    ui_fill(0, SQ_LANE_END, 240, 240 - SQ_LANE_END, SQC(BG));
 #endif
 }
 

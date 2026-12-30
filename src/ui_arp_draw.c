@@ -106,7 +106,7 @@ static void ar_draw_head(const UIStateMachine *sm, const MaqSeq *q, const CarpSe
         e[0] = ' '; e[1] = 'B'; e[2] = 'P'; e[3] = 'M'; e[4] = '\0';
         sq_text_r(SQ_HEAD_R, y, &AF_S, b, SQC(MID), SQC(BG));
     }
-    cv_blit(0, 0);
+    ui_blit(0, 0);
 }
 
 /* ------------------------------------------------------------- knobs --- */
@@ -129,7 +129,7 @@ static void ar_draw_knobs(UIStateMachine *sm)
         }
         sq_knob_card(k, AR_KNOB_Y, info.label, t, sm->arp_held ? SQC(THEME) : SQC(MID), 0u);
     }
-    cv_blit(0, AR_KNOB_Y);
+    ui_blit(0, AR_KNOB_Y);
 }
 
 /* the rune face sc times the size (blocks, no smoothing: 2x is 10 x 18, 12 px a letter), its top row at y - oy. At
@@ -184,7 +184,7 @@ static void ar_draw_menu(const UIStateMachine *sm)
             pu_rune_n(230 - vw, y + 1, t, vc, 2, nt, 0);
         }
     }
-    cv_blit(0, AR_MENU_Y);
+    ui_blit(0, AR_MENU_Y);
 }
 
 /* ------------------------------------------------------------- chord --- */
@@ -314,7 +314,7 @@ static void ar_draw_chord(const UIStateMachine *sm, const CarpSeq *a)
         xr = sq_text_r(234, y, &AF_S, b, SQC(ACCENT), SQC(BG)) - 6;
     }
     ar_draw_stones(notes, n, oct, style, x, xr);
-    cv_blit(0, AR_CHORD_Y);
+    ui_blit(0, AR_CHORD_Y);
 }
 
 /* ------------------------------------------------------------- steps --- */
@@ -422,7 +422,7 @@ static void ar_draw_cell(const ArpState *st, uint8_t i, uint8_t live, uint8_t he
             }
         }
     }
-    cv_blit(sx, sy);
+    ui_blit(sx, sy);
     sq_inv = SQINV_OFF;
 }
 
@@ -437,7 +437,7 @@ static void arp_draw(UIStateMachine *sm, const MaqSeq *q, const CarpSeq *a, uint
         force = 1u;
     }
     if (force)
-        lcd_fill(0, 0, 240, 240, SQC(BG));           /* the gaps between the regions, once */
+        ui_fill(0, 0, 240, 240, SQC(BG));           /* the gaps between the regions, once */
     h = sq_mix(base, (uint32_t)carp_playing(a) | (uint32_t)pos << 8 | (uint32_t)len << 16 |
                          (uint32_t)sm->perf->clock_source << 24);
     h = sq_mix(h, sm->perf->int_tempo | (uint32_t)sm->arp_rec << 8 | (uint32_t)sm->arp_latch << 9);

@@ -474,7 +474,7 @@ static void pu_draw_head(const UIStateMachine *sm)
             x = sq_rune(x, y, layer ? "L2" : "L1", SQC(THEME), 0) + 7;
         sq_rune(x, y, TARGET[sm->save_target < UISAVE_COUNT ? sm->save_target : UISAVE_WHOLE_PERF], SQC(MID), 0);
     }
-    cv_blit(0, 0);
+    ui_blit(0, 0);
 }
 
 /* ------------------------------------------------------------- knobs --- */
@@ -548,7 +548,7 @@ static void pu_draw_knob_tablet(UIStateMachine *sm, const PuKnob *o, uint8_t k)
         else if (st == UISLOT_USED && nm[0])
             sq_text_fit(x + 4, 33, &AF_S, nm, SQC(MID), SQC(SURF), SQ_KNOB_W - 8);
     }
-    cv_blit((uint32_t)c0, PU_KNOB_Y);
+    ui_blit((uint32_t)c0, PU_KNOB_Y);
 }
 
 /* the stone circle: 13 stones every 1/16 turn from -3/8 to +3/8, lit to the value (from the top stone for a bipolar
@@ -593,7 +593,7 @@ static void pu_draw_knob(UIStateMachine *sm, uint8_t page, uint8_t k)
         cv_rect(cx - 1, cy - 1, 2, 2, SQC(TEXT));    /* the hub */
         sq_text_in(0, PU_VAL_Y + CAP_IN(S, 13), PU_KNOB_W, &AF_S, o.text ? o.text : "", SQC(TEXT), SQC(BG));
     }
-    cv_blit((uint32_t)(k * PU_KNOB_W), PU_KNOB_Y);
+    ui_blit((uint32_t)(k * PU_KNOB_W), PU_KNOB_Y);
 }
 
 static uint32_t pu_knob_sig(UIStateMachine *sm, uint8_t page, uint8_t k, uint32_t base)
@@ -643,7 +643,7 @@ static void pu_draw_menu(const UIStateMachine *sm)
     cv_begin(240, PU_MENU_H, SQC(BG));
     if (sm->page == UIPAGE_SAVE_COMMIT) {            /* (its one row, the name, is drawn large) */
         pu_draw_save_menu(sm);
-        cv_blit(0, PU_MENU_Y);
+        ui_blit(0, PU_MENU_Y);
         return;
     }
     if (n == 0u) {                                   /* (the MOD pages: every parameter is a knob) */
@@ -675,7 +675,7 @@ static void pu_draw_menu(const UIStateMachine *sm)
         cv_rect(237, 0, 1, h, PUC_STONE);
         cv_rect(236, t0, 3, th, SQC(MID));
     }
-    cv_blit(0, PU_MENU_Y);
+    ui_blit(0, PU_MENU_Y);
 }
 
 /* the clipboard's name, as the CLIP line shows it */
@@ -1222,7 +1222,7 @@ static void pu_glyph_moon(const UIStateMachine *sm, uint8_t i)
     uint32_t ph = pu_lfo_phase(sm, i, &live);
     cv_begin(PU_MOON_W, PU_MOON_H, SQC(BG));
     pu_moon(PU_MOON_W / 2, PU_MOON_H / 2, 9, live ? ph : 0x80000000u, live ? SQC(THEME) : PUC_STONE, SQC(SURF));
-    cv_blit(PU_MOON_X, PU_VIZ_Y + PU_MOON_Y);
+    ui_blit(PU_MOON_X, PU_VIZ_Y + PU_MOON_Y);
 }
 
 static int32_t pu_track_lfo(const UIStateMachine *sm, uint8_t i)
@@ -1590,7 +1590,7 @@ static void pu_viz_mod(UIStateMachine *sm, uint8_t slot)
     for (oy = 0; oy < PU_MOD_H; oy += PU_MOD_BAND) {
         cv_begin(240, PU_MOD_H - oy < PU_MOD_BAND ? PU_MOD_H - oy : PU_MOD_BAND, SQC(BG));
         pu_viz_mod_band(sm, slot, oy);
-        cv_blit(0, PU_MOD_Y + oy);
+        ui_blit(0, PU_MOD_Y + oy);
     }
 }
 
@@ -1722,7 +1722,7 @@ static void pu_glyph_ring(void)
         pu_menhir(x - 2, y + 3, 4, live && k == beat ? 7 : 6, c);
     }
     pu_menhir(pu_px(PU_RING_CX, 36, 6) - 2, pu_py(PU_RING_CY, 36, 6) + 4, 5, 8, SQC(MID));   /* the heel stone */
-    cv_blit(PU_RING_X, PU_VIZ_Y);
+    ui_blit(PU_RING_X, PU_VIZ_Y);
 }
 
 static void pu_viz_global(const UIStateMachine *sm)
@@ -2113,7 +2113,7 @@ static void pu_draw_dialog(const UIStateMachine *sm)
         pu_num(pu_cat(s, "TO SLOT "), sm->save_slot, 0u, 3u);
         sq_rune_in(0, 46, PU_DLG_W, s, SQC(MID), 0);
     }
-    cv_blit(PU_DLG_X, PU_DLG_Y);
+    ui_blit(PU_DLG_X, PU_DLG_Y);
 }
 
 /* -------------------------------------------------------------- popups --- */
@@ -2222,7 +2222,7 @@ static void pu_draw_browse(const UIStateMachine *sm, uint32_t force)
             y = PU_BR_ROW_Y - 4 + (len - th) * at / (total - 1);
             pu_menhir(227, y + th - oy, 3, th, SQC(DIM));
         }
-        cv_blit(0, (uint32_t)oy);
+        ui_blit(0, (uint32_t)oy);
     }
 }
 
@@ -2342,7 +2342,7 @@ static void pu_draw_rowpop(const UIStateMachine *sm, uint32_t force)
             pu_pop_line(90, "ALL ON THE KNOBS", SQC(DIM), 1, oy);
         }
         pu_pop_ground(PU_RP_HORIZON, 226, oy);
-        cv_blit(0, (uint32_t)oy);
+        ui_blit(0, (uint32_t)oy);
     }
 }
 
@@ -2399,7 +2399,7 @@ static void pu_draw_viz(UIStateMachine *sm)
     case UIPAGE_SAVE_COMMIT: pu_viz_commit(sm); break;
     default: break;
     }
-    cv_blit(0, PU_VIZ_Y);
+    ui_blit(0, PU_VIZ_Y);
 }
 
 /* the ground's playhead stone: x, or -1 for none */
@@ -2421,7 +2421,7 @@ static void pu_draw_track(int32_t x)
     pu_ground(PU_TRACK_H - 1, PUC_STONE);
     if (x >= 0)
         pu_menhir(x - 1, PU_TRACK_H, 3, PU_TRACK_H, SQC(ACCENT));
-    cv_blit(0, PU_TRACK_Y);
+    ui_blit(0, PU_TRACK_Y);
 }
 
 /* the glyph a page animates on its own (the moon, the sarsen circle): its sig, 0 for none */
@@ -2448,10 +2448,10 @@ __attribute__((noinline)) static void page_draw(UIStateMachine *sm, uint32_t for
         force = 1u;
     }
     if (force) {                                     /* the gaps between the regions */
-        lcd_fill(0, PU_HEAD_H, 240, PU_KNOB_Y - PU_HEAD_H, SQC(BG));
-        lcd_fill(0, PU_KNOB_Y + PU_KNOB_H, 240, PU_MENU_Y - PU_KNOB_Y - PU_KNOB_H, SQC(BG));
+        ui_fill(0, PU_HEAD_H, 240, PU_KNOB_Y - PU_HEAD_H, SQC(BG));
+        ui_fill(0, PU_KNOB_Y + PU_KNOB_H, 240, PU_MENU_Y - PU_KNOB_Y - PU_KNOB_H, SQC(BG));
         if (!tomb)
-            lcd_fill(0, PU_MENU_Y + PU_MENU_H, 240, PU_VIZ_Y - PU_MENU_Y - PU_MENU_H, SQC(BG));
+            ui_fill(0, PU_MENU_Y + PU_MENU_H, 240, PU_VIZ_Y - PU_MENU_Y - PU_MENU_H, SQC(BG));
     }
     base = sq_mix(base, (uint32_t)page | (uint32_t)layer << 8);
     h = sq_mix(base, (uint32_t)sm->perf->perf_mode | (uint32_t)sm->perf_slot << 8 | (uint32_t)sm->save_target << 16);
@@ -2468,7 +2468,7 @@ __attribute__((noinline)) static void page_draw(UIStateMachine *sm, uint32_t for
     if (!tomb && !dlg && pu_dirty(PUR_MENU, pu_menu_sig(sm, base), force)) {   /* (MOD: the tomb has its place) */
         pu_draw_menu(sm);
     } else if (!tomb && dlg && pu_dirty(PUR_MENU, sq_mix(base, 0xD1A1u), force)) {
-        lcd_fill(0, PU_MENU_Y, 240, PU_MENU_H, SQC(BG));   /* a dialog: the list steps back */
+        ui_fill(0, PU_MENU_Y, 240, PU_MENU_H, SQC(BG));   /* a dialog: the list steps back */
         pu_sig[PUR_DLG] = 0u;
     }
     /* the visualizer: everything it reads of the patch and the performance, the cursor (SAVE's keyboard), its live
@@ -2511,9 +2511,9 @@ __attribute__((noinline)) static void page_draw(UIStateMachine *sm, uint32_t for
 /* ------------------------------------------------------------ hold --- */
 /* 2026-10-17: while HOME or SAVE is held (sm->hold), a strip along the bottom of every page names what OCT- / OCT+
  * do, so a held button's second job is never hidden. HOME: L1 / L2, the focused one lit (L2 dim under SINGL). SAVE:
- * COPY what SAVE would save here, PASTE the clipboard over it (dim while the clipboard holds another kind). Drawn
- * every frame while held (the page under it may redraw); its going redraws the page. */
-#define PU_HOLD_Y 214
+ * COPY what SAVE would save here, PASTE the clipboard over it (dim while the clipboard holds another kind). The
+ * page under it is clipped to the rows above it (ui_clip_y): drawn whole and covered again it flickered on every page
+ * that moves. Its going redraws the page. */
 #define PU_HOLD_H 26
 #define PU_HOME_H 76                     /* HOME's: DRIFT, HOLD, MUTATE and UNDO over the layers (Carnac Drift) */
 
@@ -2561,6 +2561,18 @@ static void pu_draw_hold(const UIStateMachine *sm)
     cv_blit(0, 240 - h);
 }
 
+/* the strip, when it is new or what it says has changed (HOME's is a third of the screen: ~25 ms on the LCD's bus) */
+static void pu_hold(const UIStateMachine *sm, uint8_t fresh)
+{
+    static uint32_t drawn;
+    uint32_t h = sq_mix((uint32_t)drift_amount | (uint32_t)sm->key_hold << 8 | (uint32_t)sm->undo_n << 16 | (uint32_t)sq_pal << 24,
+                        (uint32_t)sm->s.active_synth_layer | (uint32_t)sm->perf->perf_mode << 8);
+    if (sm->hold == BTN_HOME && !fresh && h == drawn)
+        return;
+    drawn = h;
+    pu_draw_hold(sm);
+}
+
 static void ui_screen_draw(UIStateMachine *sm, const MaqSeq *q, const CarpSeq *a, uint32_t force)
 {
     static uint8_t last_page = 0xFFu, last_layer, last_dlg, last_pop, last_pal = 0xFFu, last_hold = BTN_COUNT;
@@ -2570,8 +2582,10 @@ static void ui_screen_draw(UIStateMachine *sm, const MaqSeq *q, const CarpSeq *a
     /* a MOD page's slot runs every control pass, so its tomb has an output to show even when nothing reads it */
     synth_mod_watch = sm->page >= UIPAGE_MOD1 && sm->page <= UIPAGE_MOD3 ? (int8_t)(sm->page - UIPAGE_MOD1) : (int8_t)-1;
     uint8_t held = (uint8_t)(sm->hold == BTN_HOME || sm->hold == BTN_SAVE);
-    if (!held && last_hold != BTN_COUNT)
-        force = 1u;                                  /* the hold strip gone: the page under it again */
+    if (last_hold != BTN_COUNT && last_hold != (held ? sm->hold : (uint8_t)BTN_COUNT))
+        force = 1u;                                  /* the hold strip gone (or another): the page under it again */
+    ui_clip_y = !held ? 240u : 240u - (sm->hold == BTN_HOME ? PU_HOME_H : PU_HOLD_H);
+    uint8_t fresh = (uint8_t)(sm->hold != last_hold);
     last_hold = held ? sm->hold : (uint8_t)BTN_COUNT;
     if (moved || sm->s.active_synth_layer != last_layer || dlg != last_dlg || pop != last_pop || sq_pal != last_pal) {
         if (moved)
@@ -2589,7 +2603,7 @@ static void ui_screen_draw(UIStateMachine *sm, const MaqSeq *q, const CarpSeq *a
         else
             pu_draw_rowpop(sm, force);
         if (held)
-            pu_draw_hold(sm);
+            pu_hold(sm, fresh);
         return;
     }
     if (sm->page == UIPAGE_SEQ)
@@ -2600,5 +2614,5 @@ static void ui_screen_draw(UIStateMachine *sm, const MaqSeq *q, const CarpSeq *a
         page_draw(sm, force);
     sq_draw_moon(force);                             /* the battery, top right on every page */
     if (held)
-        pu_draw_hold(sm);
+        pu_hold(sm, fresh);
 }

@@ -4,7 +4,7 @@ Temný dronový synťák pro M-VAVE FM-1. Upravená verze [Carnac OS 0.9.6](http
 napsal **OrbVorgis** (Owen Kirby). Zvuk, efekty, sekvencer i obrazovky jsou jeho práce. UNDERTOW není jeho vydání a
 chyby v něm nehlaste jemu.
 
-> **Stav: 0.1.** Prošlo testy a emulovaným FM-1 s oběma typy paměti. **Na skutečném FM-1 to zatím neběželo.**
+> **Stav: 0.1.1.** Prošlo testy a emulovaným FM-1 s oběma typy paměti. **Na skutečném FM-1 to zatím neběželo.**
 > Instalace vlastního firmwaru je na vlastní riziko.
 
 ## Co je navíc

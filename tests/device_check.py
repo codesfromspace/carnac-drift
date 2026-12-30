@@ -17,14 +17,16 @@ def check(ok, what):
     bad += not ok
     print(("  ok    " if ok else "  FAIL  ") + what, flush=True)
 
-def run(d, chip, ms, keys="", send=(), lcd=True):
+def run(d, chip, ms, keys="", send=(), lcd=True, film=()):
     (d / "work").mkdir(parents=True, exist_ok=True)
     (d / "send.txt").write_text(";".join(f"{t}:{bytes(m).hex()}" for t, m in send))
     env = dict(os.environ, FM1_BENCH_KEYS=keys)
+    if film:
+        env["FM1_LCD_TIMED"] = "1"
     if send:
         env["FM1_USB_SEND"] = "@" + str(d / "send.txt")
     r = subprocess.run([str(live), "--fwsc", str(pkg), "--flash-chip", chip, *(["--usb"] if send else []), "--flash",
-                        str(d / "flash.bin"), *(["--lcd-only"] if lcd else []), "--shot", str(ms)],
+                        str(d / "flash.bin"), *(["--lcd-only"] if lcd else []), "--shot", str(ms), *film],
                        cwd=d, env=env, capture_output=True, text=True, timeout=900)
     t = r.stdout + r.stderr
     if r.returncode or "halt:" in t:
@@ -87,6 +89,19 @@ for chip in ("p25q80", "uc25hq80"):
     lev = [int(re.search(r"last 0\.5 s: (\d+)", run(d, chip, 13000, k + notes))[1])
            for k in ("", "4000:HOME,4200:PLAY,4400:PLAY^,4600:HOME^,")]
     check(lev[1] > 200 and lev[1] > 3 * lev[0], f"HOLD: 7 s after the keys peak {lev[1]}, without it {lev[0]}")
+    # HOME held 2 s on each page while it plays: the strip stays whole in every frame (it flickered in 0.1)
+    keys, t = "3000:PLAY,3100:PLAY^", 4000
+    pages = ("HOME", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "ARP", "SEQ")
+    for b in pages:
+        keys += f",{t}:{b},{t + 100}:{b}^,{t + 500}:HOME,{t + 700}:OCT+,{t + 800}:OCT+^,{t + 2500}:HOME^"
+        t += 3000
+    film = d / "film"
+    film.mkdir(exist_ok=True)
+    run(d, chip, t, keys, film=("--record", str(film)))
+    strip = lambda ms: (film / f"{ms // 16:06d}.ppm").read_bytes()[-240 * 74 * 3:]
+    torn = [b for i, b in enumerate(pages) if len({strip(ms) for ms in range(5300 + 3000 * i, 6300 + 3000 * i, 16)}) > 1]
+    check(not torn, "HOME held: the strip stands still on every page" + (f" but {', '.join(torn)}" if torn else ""))
+    shutil.rmtree(film)
     run(d, chip, 1200)
     shutil.copy(d / "work/lcd.ppm", d / "splash.ppm")
 print("device_check:", "FAILED" if bad else "all passed")
