@@ -40,14 +40,17 @@ def pack(b):
         o += [sum((x >> 7) << j for j, x in enumerate(g)), *(x & 127 for x in g)]
     return o
 
-def upload(area, gap):
+def upload(area):
+    """an image's frames, blind (the emulator's USB script can't wait for an answer, as the installers do), each write
+    twice: the emulated USB loses a frame now and then, and the firmware refuses a repeat without harm (rc 3, order)"""
     img = (REPO / "src/dsp" / IMG[area]).read_bytes()
     t, s = 4500, [(4500, ed(100, area))]
     t += 700
     for off in range(32, len(img), 256):
-        s.append((t, ed(101, off & 127, off >> 7 & 127, off >> 14, *pack(img[off:off + 256]))))
-        t += gap
-    s += [(t, ed(102, *pack(img[:32]))), (t + 200, ed(104, area))]
+        w = ed(101, off & 127, off >> 7 & 127, off >> 14, *pack(img[off:off + 256]))
+        s += [(t, w), (t + 75, w)]
+        t += 150
+    s += [(t, ed(102, *pack(img[:32]))), (t + 100, ed(102, *pack(img[:32]))), (t + 300, ed(104, area))]
     return s, t + 700, struct.unpack_from("<I", img, 28)[0]
 
 def held(log):
@@ -63,12 +66,9 @@ for chip in ("p25q80", "uc25hq80"):
     print(chip, flush=True)
     want = {}
     for a in range(3):
-        # the emulated USB loses a frame at some timings (Carnac OS 0.9.6 on the stock chip loses the same ones); the
-        # installers wait for each answer, this script can't: other gaps
-        for gap in (150, 97, 113, 131, 171, 83):
-            s, ms, want[a] = upload(a, gap)
-            if held(run(d, chip, ms, send=s)).get(a) == want[a]:
-                break
+        s, ms, want[a] = upload(a)
+        got = held(run(d, chip, ms, send=s)).get(a)
+        check(got == want[a], f"wave image {a} written over USB")
     ask = [(4500 + 40 * a, ed(104, a)) for a in range(3)]
     # save the performance over slot 0: SAVE, SAVE (OVERWRITE?), YES, SAVE
     t = run(d, chip, 9500, "4000:SAVE,4150:SAVE^,5500:SAVE,5650:SAVE^,6500:e1:+1,7300:SAVE,7450:SAVE^")
@@ -82,10 +82,11 @@ for chip in ("p25q80", "uc25hq80"):
     t = run(d, chip, 6800, "4000:pot:1023,5000:C3,5000:G3")
     p = int(re.search(r"last 0\.5 s: (\d+)", t)[1])
     check(p > 200, f"it plays (peak {p})")
-    # HOME + PLAY holds: the keys are up and it still sounds
-    t = run(d, chip, 9500, "4000:pot:1023,4000:HOME,4200:PLAY,4400:PLAY^,4600:HOME^,5000:C3,5000:G3,6000:C3^,6000:G3^")
-    p = int(re.search(r"last 0\.5 s: (\d+)", t)[1])
-    check(p > 200, f"HOLD: it sounds 3 s after the keys (peak {p})")
+    # HOME + PLAY holds: seconds after the keys it still sounds, where without it the note has died away
+    notes = "4000:pot:1023,5000:C3,5000:G3,6000:C3^,6000:G3^"
+    lev = [int(re.search(r"last 0\.5 s: (\d+)", run(d, chip, 13000, k + notes))[1])
+           for k in ("", "4000:HOME,4200:PLAY,4400:PLAY^,4600:HOME^,")]
+    check(lev[1] > 200 and lev[1] > 3 * lev[0], f"HOLD: 7 s after the keys peak {lev[1]}, without it {lev[0]}")
     run(d, chip, 1200)
     shutil.copy(d / "work/lcd.ppm", d / "splash.ppm")
 print("device_check:", "FAILED" if bad else "all passed")
