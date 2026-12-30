@@ -19,6 +19,7 @@ the image's own bytes (what XIP reads past the image is the packager's 0xFF padd
     [_rt_start, _rt_end) (fm1_guard.h), the only RAM the CPU may execute.
 Exit 0 and "preflight: OK" only if all hold.
 """
+import os
 import re
 import subprocess
 import sys
@@ -29,7 +30,7 @@ RAM_LO, RAM_HI = 0x01C00000, 0x01C80000
 STACKS = (0x01C74000, 0x01C7C000)          # app.ld: _guard0 .. _sstack_top
 NOINIT = (0x01C7C000, 0x01C7FD50)
 TOP = (0x01C7FD50, 0x01C80000)             # boot info, mailbox, vectors
-OBJDUMP = "/opt/jieli/toolchain/common/bin/objdump"
+OBJDUMP = os.environ.get("JIELI_TOOLCHAIN", "/opt/jieli/toolchain") + "/common/bin/objdump"
 
 # the loops fm1_cstart may contain, in the order they run: (regex on the loop, action)
 LOOPS = [
