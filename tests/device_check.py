@@ -40,13 +40,13 @@ def pack(b):
         o += [sum((x >> 7) << j for j, x in enumerate(g)), *(x & 127 for x in g)]
     return o
 
-def upload(area):
+def upload(area, gap):
     img = (REPO / "src/dsp" / IMG[area]).read_bytes()
     t, s = 4500, [(4500, ed(100, area))]
     t += 700
     for off in range(32, len(img), 256):
         s.append((t, ed(101, off & 127, off >> 7 & 127, off >> 14, *pack(img[off:off + 256]))))
-        t += 150
+        t += gap
     s += [(t, ed(102, *pack(img[:32]))), (t + 200, ed(104, area))]
     return s, t + 700, struct.unpack_from("<I", img, 28)[0]
 
@@ -63,8 +63,10 @@ for chip in ("p25q80", "uc25hq80"):
     print(chip, flush=True)
     want = {}
     for a in range(3):
-        for _ in range(3):              # (the emulated USB loses a frame now and then; the installers ask again)
-            s, ms, want[a] = upload(a)
+        # the emulated USB loses a frame at some timings (Carnac OS 0.9.6 on the stock chip loses the same ones); the
+        # installers wait for each answer, this script can't: other gaps
+        for gap in (150, 97, 113, 131, 171, 83):
+            s, ms, want[a] = upload(a, gap)
             if held(run(d, chip, ms, send=s)).get(a) == want[a]:
                 break
     ask = [(4500 + 40 * a, ed(104, a)) for a in range(3)]
