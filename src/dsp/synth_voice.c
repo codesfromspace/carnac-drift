@@ -16,6 +16,7 @@
 #include "preset.h"
 #include "attacks.h"
 #include "ctrl_tables.h"
+#include "drift.h"
 
 LfoRuntimeState global_lfo1_state[NLAYER];
 MidiInterfaceState master_midi;
@@ -372,6 +373,7 @@ int32_t synth_mod_layer_out(int layer, int slot) {
 
 void synth_voice_begin_tick(uint32_t frame) {
     tune_cents_now = instrument_tune_cents();       /* once a tick, not once a voice */
+    drift_begin_tick();                             /* DRIFT's walks, a set a layer */
     analog_begin_tick();                            /* ANALOG's warm-up drift, shared by every voice */
     layer_mod_pass++;                                               /* the LFO1 pass is a pass of its own */
     update_global_lfo1(frame);
@@ -444,7 +446,8 @@ static int cutoff_q8(const SourceCtx *c, int fi, int32_t mod_q8) {   /* FILTER f
     int32_t kt = c->eng->filter_key_track[fi];
     if (kt != 0 && c->in)
         mod_q8 += (((int32_t)c->in->note - 60) * kt * 578) >> 8;
-    return clampi((int)glide_q8(knob_glide[c->layer].cutoff[fi]) + (int)mod_q8, 0, 127 << 8);
+    return clampi((int)drift_cut_q8(&drift_out[c->layer], glide_q8(knob_glide[c->layer].cutoff[fi])) + (int)mod_q8, 0,
+                  127 << 8);
 }
 
 /* a filter's own mod source and amount (spec 4.2), as a Q8 cutoff offset: the amount 0..127, positive only (2026-10-26,
@@ -486,7 +489,8 @@ static uint32_t analog_freq(uint32_t f_q16, float ratio) {
 /* Wavetable scan: knob 0..127 plus its mod and an offset, kept in Q8 so a mod sweep (LFO, envelope) moves smoothly
  * instead of in whole knob steps, then spread continuously across the 8 morph frames. */
 static int scan_morph_q12(const SourceCtx *c, const OscParams *o, int oi, int offset_knob) {   /* OSC oi, glided */
-    int32_t scan_q8 = glide_q8(knob_glide[c->layer].scan[oi]) + ((int32_t)offset_knob << 8);
+    int32_t scan_q8 = drift_fold_q8(glide_q8(knob_glide[c->layer].scan[oi]) + drift_out[c->layer].scan_q8[oi]) +
+                      ((int32_t)offset_knob << 8);
     scan_q8 += (resolve_source(c, o->scan_mod_src, 0) * o->scan_mod_amt) >> 7;
     return scan_q8_to_morph_q12(clampi(scan_q8, 0, 127 << 8));
 }
@@ -571,7 +575,7 @@ void voice_control_tick(SynthVoiceNode *voice, const VoiceInput *in) {
     const OscParams *o2 = &e->osc[1];
     int bend_range = clampi(perf_state.bend_range, 0, 24);          /* semitones at full wheel */
     int32_t base_cents = (in->pitch_bend * bend_range * 100) / 64 + in->glide_cents + in->detune_cents +
-                         tune_cents_now;              /* GLOBAL > MASTER TUNE (synth_voice_begin_tick) */
+                         drift_out[voice->layer].cents + tune_cents_now;   /* GLOBAL > MASTER TUNE (synth_voice_begin_tick) */
 
     int note1, track1;
     base_pitch(o1, in, &note1, &track1);
@@ -749,7 +753,7 @@ void voice_control_tick(SynthVoiceNode *voice, const VoiceInput *in) {
     float route = (float)voice->route_q15 * q15_inv;
     float dry = route * ((float)MIX_HEADROOM_Q15 * q15_inv) * q15_inv;
     float to_delay = route * (float)((int32_t)a->delay_send * 258) * (0.5f * q15_inv * q15_inv);   /* 0.5: the mono */
-    float to_reverb = route * (float)((int32_t)a->reverb_send * 258) * (0.5f * q15_inv * q15_inv);
+    float to_reverb = route * (float)(clampi((int)a->reverb_send + (int)drift_out[voice->layer].reverb, 0, 127) * 258) * (0.5f * q15_inv * q15_inv);
     if (arch == VARCH_STACK) {
         /* FILTER MIXER: BLEND (knob 1 + its mod) weighs A against B; WIDTH pulls A left and B right of the pan */
         int32_t blend_mod = (resolve_source(&c, fm->balance_mod_src, 0) * bip(fm->balance_mod_amt)) >> 15;

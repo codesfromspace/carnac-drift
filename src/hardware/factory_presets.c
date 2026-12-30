@@ -19,8 +19,8 @@
 #include <stddef.h>                 /* offsetof: the patches' settings are byte offsets into EngineState */
 #define FP_OCT(k) ((uint8_t)((k) == 0 ? 64 : 18 * ((k) + 3) + 9))
 #define FP_BIP(v) ((uint8_t)((v) + 64))
-#define FP_N 32u                         /* SAMHAIN's patches, slots 0..31 */
-#define FP_NPERF 9u                      /* its performances (and their sequences and arps), slots 0..8 */
+#define FP_N 40u                         /* SAMHAIN's patches, slots 0..31, and UNDERTOW's drones, 32..39 */
+#define FP_NPERF 13u                     /* the performances (and their sequences and arps): SAMHAIN 0..8, UNDERTOW 9..12 */
 
 static void factory_name(uint8_t *dst, const char *s)
 {
@@ -507,6 +507,115 @@ static const uint8_t FV_ZAP[] = {
     V_AMP(0, SOFT, 80, 50),
     V_END};
 
+/* ============================================ UNDERTOW: dark drones ============================================ */
+/* Carnac Drift's own (2026-12-30), slots 32..39: made to be held (HOME + PLAY) and left to DRIFT. Low, slow, nothing
+ * bright; each still gives the MOD WHEEL a job. Not yet heard on the device. */
+
+/* ---- 32 BLACK PEAT: SPREAD Foundations SAW two octaves down over a sine sub, a nearly closed MS-20 that a slewed
+ * random LFO3 leans on, into TAPE. WHEEL: the filter opens. */
+static const uint8_t FV_BLACKPEAT[] = {
+    V_(arch, VARCH_SPREAD),
+    V_OSC(0, W_FOUND, F_SAW, -2),
+    V_(oscmix.spread, 44), V_(oscmix.sub_level, 50), V_(oscmix.sub_waveform, SUBWAVE_SINE),
+    V_FLT(0, MS20, 46, 0, 48, 46, 14), V_(filter[0].mod_src, MSRC_MODSLOT1), V_KT(0, 30),
+    V_ENV(0, 88, 100, 124, 106),
+    V_LFO(2, L_SLEW, 22), V_SLOT(0, LFO3, ADD, MODWHEEL, 63),
+    V_AMP(24, TAPE, 16, 66), V_(analog, 60),
+    V_END};
+
+/* ---- 33 SUNKEN CHOIR: the PCM CHOIR an octave down, hummed, behind a dark SH-2; LFO1 turns the vowel over half a
+ * minute. WHEEL: the mouths open (SCAN). */
+static const uint8_t FV_SUNKEN[] = {
+    V_(arch, VARCH_SPREAD),
+    V_OSC(0, W_CHOIR, 10, -1), V_(osc[0].scan_mod_src, MSRC_MODSLOT1), V_(osc[0].scan_mod_amt, 70),
+    V_(oscmix.spread, 74),
+    V_FLT(0, SH2, 26, 0, 58, 22, 0), V_KT(0, 40),
+    V_ENV(0, 92, 100, 122, 108),
+    V_LFO(0, L_SINE, 4), V_SLOT(0, LFO1, ADD, MODWHEEL, 40),
+    V_AMP(6, TAPE, 20, 96), V_(analog, 44),
+    V_END};
+
+/* ---- 34 IRON HUM: a Foundations TRIANGLE two octaves down RING-modulated by the Overtone Rite, 9 cents off: a
+ * transformer in an empty hall. WHEEL: more iron. */
+static const uint8_t FV_IRONHUM[] = {
+    V_(arch, VARCH_DUAL_OSC),
+    V_OSC(0, W_FOUND, F_TRI, -2), V_OSC(1, W_OVERTONE, 30, -1), V_(osc[1].fine, 57 /* -9 c */),
+    V_(osc[1].scan_mod_src, MSRC_LFO2), V_(osc[1].scan_mod_amt, 30),
+    V_(oscmix.balance, 54), V_(oscmix.xmod_type, XMOD_RING), V_(oscmix.xmod_amt, 50),
+    V_(oscmix.xmod_mod_src, MSRC_MODWHEEL), V_(oscmix.xmod_mod_amt, 60), V_(oscmix.sub_level, 30),
+    V_FLT(0, MS20, 36, 0, 62, 34, 10), V_(filter[0].mod_src, MSRC_LFO3), V_KT(0, 40),
+    V_ENV(0, 84, 100, 124, 104),
+    V_LFO(1, L_TRI, 10), V_LFO(2, L_SLEW, 26),
+    V_AMP(20, TUBE, 14, 70), V_(analog, 50),
+    V_END};
+
+/* ---- 35 BARROW WIND: brown noise and the PCM LORE's far chimes through a slow MS-20 band-pass: air moving in a
+ * chamber with no door. WHEEL: the noise brightens and rises. */
+static const uint8_t FV_BARROWWIND[] = {
+    V_(arch, VARCH_SINGLE),
+    V_OSC(0, W_LORE, 6, -1),
+    V_(oscmix.noise_level, 60), V_(oscmix.noise_colour, 112), V_(oscmix.noise_col_mod_src, MSRC_MODWHEEL),
+    V_(oscmix.noise_col_mod_amt, FP_BIP(-40)),
+    V_FLT(0, MS20, 20, 58, 58, 52, 24), V_(filter[0].mod_src, MSRC_LFO3), V_KT(0, 60),
+    V_ENV(0, 96, 100, 120, 108),
+    V_LFO(2, L_SLEW, 18),
+    V_(amp.pan_mod_src, MSRC_LFO2), V_(amp.pan_mod_depth, 40), V_LFO(1, L_SINE, 12),
+    V_AMP(0, SOFT, 24, 100), V_(analog, 40),
+    V_END};
+
+/* ---- 36 SLOW ROT: STACK: A, the Erosion table two octaves down, LFO1 wearing it away; B, the Barrow table a fifth
+ * over it, swelling in late; spread wide. WHEEL: B comes forward. */
+static const uint8_t FV_SLOWROT[] = {
+    V_(arch, VARCH_STACK),
+    V_OSC(0, W_EROSION, 40, -2), V_(osc[0].scan_mod_src, MSRC_LFO1), V_(osc[0].scan_mod_amt, 60),
+    V_OSC(1, W_BARROW, 30, -2), V_(osc[1].fine, 127 /* +700 c */), V_(osc[1].scan_mod_src, MSRC_LFO3),
+    V_(osc[1].scan_mod_amt, 40),
+    V_FLT(0, MULTI, 20, 0, 60, 24, 0), V_KT(0, 40), V_FLT(1, MULTI, 10, 0, 54, 30, 0), V_KT(1, 40),
+    V_(fltmix.balance, 50), V_(fltmix.stack_width, 80), V_(fltmix.balance_mod_src, MSRC_MODWHEEL),
+    V_(fltmix.balance_mod_amt, FP_BIP(40)),
+    V_ENV(0, 84, 100, 122, 106), V_ENV(1, 104, 100, 118, 108),
+    V_LFO(0, L_TRI, 8), V_LFO(2, L_SLEW, 20),
+    V_AMP(16, TAPE, 20, 74), V_(analog, 50),
+    V_END};
+
+/* ---- 37 DEEP TOLL: a bell under water: the Moonstone FM table two octaves down, the strike softened, the tail long
+ * and darkening (ENV1 on SCAN), a low hum left behind while the key is held. WHEEL: a harder strike. */
+static const uint8_t FV_DEEPTOLL[] = {
+    V_(arch, VARCH_SINGLE),
+    V_OSC(0, W_MOONSTONE, 12, -2), V_(osc[0].scan_mod_src, MSRC_MODSLOT1), V_(osc[0].scan_mod_amt, 60),
+    V_(oscmix.sub_level, 36), V_(oscmix.spread, 20),
+    V_FLT(0, SH2, 10, 0, 64, 16, 14), V_KT(0, 50),
+    V_ENV(0, 14, 106, 40, 110), V_ENV(1, 10, 104, 0, 104),
+    V_SLOT(0, ENV2, ADD, MODWHEEL, 44),
+    V_AMP(0, SOFT, 50, 96), V_(analog, 36),
+    V_END};
+
+/* ---- 38 TWIN EAR: BINAURAL: the Ley Line table two octaves down, the right ear 0.75 Hz over the left: on headphones
+ * the room itself turns. WHEEL: the ears part further (the cutoffs). */
+static const uint8_t FV_TWINEAR[] = {
+    V_(arch, VARCH_BINAURAL),
+    V_OSC(0, W_LEY, 26, -2), V_(osc[0].scan_mod_src, MSRC_LFO1), V_(osc[0].scan_mod_amt, 36),
+    V_(oscmix.bin_beat, 6), V_(oscmix.sub_level, 40),
+    V_FLT(0, MS20, 24, 0, 56, 36, 10), V_(filter[0].mod_src, MSRC_LFO3), V_KT(0, 40),
+    V_(fltmix.bin_cutoff_mod_src, MSRC_MODWHEEL), V_(fltmix.bin_cutoff_mod_amt, FP_BIP(40)),
+    V_ENV(0, 90, 100, 124, 106),
+    V_LFO(0, L_SINE, 9), V_LFO(2, L_SLEW, 20),
+    V_AMP(12, TAPE, 10, 60), V_(analog, 40),
+    V_END};
+
+/* ---- 39 LAST LIGHT: the one that is not black: the PCM MOONSONG, thin and far, over the others. WHEEL: the overtone
+ * halo rises. */
+static const uint8_t FV_LASTLIGHT[] = {
+    V_(arch, VARCH_SPREAD),
+    V_OSC(0, W_MOONSONG, 14, 0), V_(osc[0].scan_mod_src, MSRC_MODSLOT1), V_(osc[0].scan_mod_amt, 80),
+    V_(oscmix.spread, 60),
+    V_FLT(0, SH2, 10, 0, 70, 20, 0), V_KT(0, 50),
+    V_ENV(0, 98, 100, 116, 110),
+    V_LFO(0, L_SINE, 7), V_SLOT(0, LFO1, ADD, MODWHEEL, 44),
+    V_(amp.pan_mod_src, MSRC_LFO2), V_(amp.pan_mod_depth, 26), V_LFO(1, L_TRI, 14),
+    V_AMP(0, SOFT, 40, 104), V_(analog, 36),
+    V_END};
+
 /* each patch slot: its patch, its voice mode and glide, and the effects a performance led by it uses */
 typedef struct {
     const char *name;
@@ -553,6 +662,14 @@ static const FactoryVoice FV_TAB[FP_N] = {
  FV_ROW("LITHIC CHIME",   FV_CHIME,      POLY_RESET,  0,                        0,  CELESTIAL,108, 40, 20, 71, 50, TAPE, FV_PP(1, 16), 36, 0),
  FV_ROW("ANTLER CLAV",    FV_CLAV,       POLY_REUSE,  0,                        0,  SPRING,    60, 50,  4, 55, 40, TAPE, FV_PP(1, 24), 40, 0),
  FV_ROW("SPIRIT ZAP",     FV_ZAP,        POLY_RESET,  0,                        0,  SPRING,    70, 50,  4, 71, 80, TAPE, FV_PP(1, 30), 60, 0),
+ FV_ROW("BLACK PEAT",     FV_BLACKPEAT,  POLY_REUSE,  0,                        0,  TUMULUS,  122, 84, 30, 87, 60, TAPE, FV_PP(1, 14), 84, 0),
+ FV_ROW("SUNKEN CHOIR",   FV_SUNKEN,     POLY_REUSE,  0,                        0,  TUMULUS,  124, 80, 40, 87, 56, TAPE, FV_PP(1, 16), 80, 0),
+ FV_ROW("IRON HUM",       FV_IRONHUM,    POLY_REUSE,  0,                        0,  DOLMEN,   116, 80, 20, 79, 50, BBD,  FV_PP(1, 16), 70, 0),
+ FV_ROW("BARROW WIND",    FV_BARROWWIND, POLY_REUSE,  0,                        0,  TUMULUS,  124, 76, 40, 87, 60, TAPE, FV_PP(1, 18), 90, 0),
+ FV_ROW("SLOW ROT",       FV_SLOWROT,    POLY_REUSE,  0,                        0,  TUMULUS,  120, 84, 30, 87, 56, TAPE, FV_PP(1, 14), 96, 0),
+ FV_ROW("DEEP TOLL",      FV_DEEPTOLL,   POLY_REUSE,  0,                        0,  TUMULUS,  124, 74, 40, 79, 70, TAPE, FV_PP(1, 16), 80, 0),
+ FV_ROW("TWIN EAR",       FV_TWINEAR,    POLY_REUSE,  0,                        0,  TUMULUS,  118, 84, 20, 87, 40, TAPE, FV_PP(0, 14), 70, 0),
+ FV_ROW("LAST LIGHT",     FV_LASTLIGHT,  POLY_REUSE,  0,                        0,  CELESTIAL,122, 70, 40, 87, 64, TAPE, FV_PP(1, 18), 76, 0),
 };
 #undef FV_ROW
 
@@ -579,6 +696,12 @@ static const FactoryPerf FP_TAB[FP_NPERF] = {
                                                  * bass on DUB BARROW follows the chords, the echoes near feedback */
  FP_ROW("ALL SOULS",    20, SINGL_SYNTH, 21),   /* the choir in slow block chords */
  FP_ROW("WILL O WISP",   8, SINGL_SYNTH,  9),   /* a harmonic-minor melody that leads you off the path */
+ /* UNDERTOW: two layers on their own channels, so one is held (HOME + PLAY) and the other played over it; PLAY: four
+  * slow chords on layer 2 over one long root a chord on layer 1 */
+ FP_ROWFX("BLACK PEAT",  32, DUAL_SYNTH, 33, 33),
+ FP_ROWFX("DEEP TOLL",   35, DUAL_SYNTH, 37, 37),
+ FP_ROWFX("SLOW ROT",    36, DUAL_SYNTH, 39, 39),
+ FP_ROWFX("TWIN EAR",    38, DUAL_SYNTH, 39, 38),
 };
 #undef FP_ROW
 #undef FP_ROWFX
@@ -656,6 +779,10 @@ static const FactoryArp FA_TAB[FP_NPERF] = {
                                                                                  * 05B _ o _ o, the off-beat skank */
  FA_ARP(CINE_6, 1_2, BLOCK,  0, 127, 1, FA_P(FA_D3, FA_BB2, FA_F2, FA_A2), "aaaaaaaa", FA_NOACC, 66),     /* ALL SOULS */
  FA_ARP(MIN,    1_8, UP,     1,  80, 0, FA_8(FA_D3, FA_G2, FA_A2, FA_D3),  "qqqqqqqq", FA_NOACC, 80),     /* WILL O WISP */
+ FA_ARP(MIN9,   1_2, BLOCK,  0, 127, 1, FA_P(FA_D3, FA_BB2, FA_F2, FA_A2), "aaaaaaaa", FA_NOACC, 44),     /* BLACK PEAT */
+ FA_ARP(MIN,    1_2, BLOCK,  0, 127, 1, FA_P(FA_A2, FA_F2, FA_A2, FA_G2),  "aaaaaaaa", FA_NOACC, 42),     /* DEEP TOLL */
+ FA_ARP(CINE_5, 1_2, BLOCK,  0, 127, 1, FA_P(FA_E3, FA_C3, FA_A2, FA_B2),  "aaaaaaaa", FA_NOACC, 44),     /* SLOW ROT */
+ FA_ARP(5TH,    1_2, BLOCK,  0, 127, 1, FA_P(FA_F2, FA_F2, FA_AB2, FA_G2), "aaaaaaaa", FA_NOACC, 42),     /* TWIN EAR */
 };
 
 #define FS_V9 "9999999999999999"
@@ -676,6 +803,8 @@ static const FactorySeq FS_TAB[FP_NPERF] = {
  FS_UNDER(FS_BASS),                                                                                       /* ALL SOULS */
  FS_SEQ(62, "0-3-7-8---7-b-c-", 12, FORWARD, HARM_MINOR, 2,
         GATE, FS_V9, DYNAMICS, "8686868686868686", MODWHEEL, "0000123456789999"),                        /* WILL O WISP */
+ FS_UNDER("0---------------"), FS_UNDER("0---------------"), FS_UNDER("0---------------"), FS_UNDER("0---------------"),
+                                                                                                           /* UNDERTOW */
 };
 #undef FS_SEQ
 #undef FS_UNDER
@@ -828,4 +957,4 @@ static void factory_install(void)
         syn_used[UISAVE_WHOLE_PERF][s >> 3] |= (uint8_t)(1u << (s & 7u));
     }
 }
-PS_STATIC_ASSERT(FP_N == BANK_SLOTS && FP_NPERF <= BANK_SLOTS, "a factory patch for every slot, performances fit");
+PS_STATIC_ASSERT(FP_N >= BANK_SLOTS && FP_N <= PATCH_SLOTS && FP_NPERF <= BANK_SLOTS, "a factory patch for every slot, performances fit");

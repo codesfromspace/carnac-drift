@@ -268,7 +268,7 @@ static void test_factory(void)
                       : w.arp.steps[0].chord_root == ARP_CHORD_EMPTY && w.perf.arp_link == 127u,
               "performance %u: its arp pattern (ARP-led %u)", s, fa->maq);
         CHECK((FS_TAB[s].prescale == 0u) == (fa->maq != 0u), "slot %u: an ARP-led performance has an arp bass", s);
-        CHECK(w.perf.int_tempo + MIDI_CLOCK_BPM_BASE == fa->bpm && fa->bpm >= 60u && fa->bpm <= 130u, "slot %u tempo", s);
+        CHECK(w.perf.int_tempo + MIDI_CLOCK_BPM_BASE == fa->bpm && fa->bpm >= 40u && fa->bpm <= 130u, "slot %u tempo", s);
         arp_led += fa->maq;
         whole_perf_pack(&w, rec);
         whole_perf_unpack(rec, &back);

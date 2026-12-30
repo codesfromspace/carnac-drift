@@ -1,4 +1,10 @@
-# Carnac OS licensing
+# Licensing
+
+UNDERTOW is a modified version of Carnac OS 0.9.6 (changed 2026-12-30: `src/dsp/drift.*`, `src/undertow_splash.c`, HOLD /
+MUTATE / UNDO in `src/hardware/synth_panel.c`, the drones in `src/hardware/factory_presets.c`, the flash chip check and
+output level in `src/hardware/synth_main_fm1.c`, tests and build). It has its own name and start-up picture, as asked
+under *Trademarks* below. The rest of this file is Carnac OS's own.
+
 
 Carnac OS is free software under the GNU General Public License, version 3 only (`GPL-3.0-only`, full text
 in `LICENSE`). Copyright (C) 2026 OrbVorgis.

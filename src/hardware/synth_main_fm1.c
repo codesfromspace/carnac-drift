@@ -49,7 +49,7 @@
 #include "dsp/flash_record.h"       /* FREC_VER_*: the preset store keeps each bank's layout version */
 #include "UIStateMachine.h"
 #include "hardware/mem_section.h"     /* SYNTH_POOL */
-#include "carnac_splash.c"               /* the start-up screen: after ui_seq_draw.c's runes, which the unity puts first */
+#include "undertow_splash.c"             /* the start-up screen: after ui_seq_draw.c's runes, which the unity puts first */
 
 /* X0X's platform pieces that are not its app: the user-slot header layout (plat_slot), the panel map and its
  * calibration (OCT- + OCT+ held at power-on), plat.h over the HAL */
@@ -76,8 +76,13 @@ static int32_t carnac_battery_moon(void)
     return shown;
 }
 
+#ifndef UNDERTOW_VERSION                             /* this firmware's own version, on its start-up screen */
+#define UNDERTOW_VERSION "DEV"
+#endif
+/* the Carnac OS release it is built from: what the editor protocol answers (ED_INFO), so Carnac's tools know the wave
+ * images and the storage layout it takes; the waves in flash are that release's, unchanged */
 #ifndef SYNTH_VERSION
-#define SYNTH_VERSION "DEV"
+#define SYNTH_VERSION "0.9.6"
 #endif
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
@@ -217,7 +222,7 @@ static void midi_drain(uint32_t t0)
 }
 
 /* The synth's Q15 to the codec, through the MASTER pot (master_q12, 0..4096, plat_fm1.c), which glides over the
- * block. Full MASTER puts Q15 full scale at 2^22, X0X's NORMAL level (Felucca's). */
+ * block. Full MASTER puts Q15 full scale at 2^23, X0X's LOUD level. */
 static int32_t out_vol = -1;
 static void out_level(int32_t *lr, uint32_t n)
 {
@@ -225,8 +230,8 @@ static void out_level(int32_t *lr, uint32_t n)
     uint32_t i;
     for (i = 0; i < n; i++) {
         v += step;
-        lr[2u * i] = (lr[2u * i] * v) >> 5;          /* |Q15| x 4096 < 2^31 */
-        lr[2u * i + 1u] = (lr[2u * i + 1u] * v) >> 5;
+        lr[2u * i] = (lr[2u * i] * v) >> 4;          /* |Q15| x 4096 < 2^31 */
+        lr[2u * i + 1u] = (lr[2u * i + 1u] * v) >> 4;
     }
     out_vol = tgt;
 }
@@ -789,7 +794,8 @@ static void fm1_main(void)
         uint32_t f = irq_save();
         fm1_vdc14_raise(5);                         /* 1.50 V before anything loads it (fm1_sys.h) */
         plat_vdc14_level = (uint8_t)fm1_vdc14();
-        flash_ok = FL_FAR(fl_jedec_ram)() == 0x856014u;   /* the expected 1 MiB part, else RAM only */
+        uint32_t id = FL_FAR(fl_jedec_ram)();
+        flash_ok = id == 0x856014u || id == 0xB36014u;   /* Puya P25Q80, or the newer units' UC25HQ80; else RAM only */
         irq_restore(f);
         if (flash_ok) {
             fl_plain_window_init();                 /* the store reads as plaintext through XIP */
@@ -804,7 +810,7 @@ static void fm1_main(void)
     }
     if (safe_mode)
         safe_main();                                /* never returns */
-    carnac_splash(SYNTH_VERSION, settings_theme()); /* CARNAC OS (src/carnac_splash.c) in the last session's THEME; never
+    undertow_splash(UNDERTOW_VERSION, settings_theme()); /* (src/undertow_splash.c) in the last session's THEME; never
                                                      * in safe mode, which runs as little as it can */
     splash_t0 = fm1_ticks();
     if (fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != syn_dbg.crash_seen) {
@@ -845,8 +851,8 @@ static void fm1_main(void)
     if (pcm_waves_state != PCM_WAVES_OK) {          /* the firmware came without its waves (the .fwsc alone): the
                                                      * splash again, its field empty of stones, and why, a moment */
         sp_notice[0] = pcm_waves_state == PCM_WAVES_MISSING ? "WAVES MISSING" : "WAVES OUT OF DATE";
-        sp_notice[1] = "RUN THE INSTALLER";
-        carnac_splash(SYNTH_VERSION, settings_theme());
+        sp_notice[1] = "WRITE THE WAVES";
+        undertow_splash(UNDERTOW_VERSION, settings_theme());
         sp_notice[0] = 0;
         fm1_wdt_feed();
         fm1_delay_ms(3000);

@@ -34,6 +34,7 @@ build() {   # name, sources...: a failed build is a failed test (and its old bin
 }
 
 build render_hash $DSP src/host/foundations_image_host.c src/host/test_render_hash.c && run render_hash "$OUT/render_hash.exe"
+build drift src/dsp/drift.c src/host/test_drift.c && run drift "$OUT/drift.exe"
 run render_hash_core2 "$OUT/render_hash.exe" --core2
 run render_hash_core2_fail "$OUT/render_hash.exe" --core2-fail
 build voice_arch $DSP src/host/test_voice_arch.c && run voice_arch "$OUT/voice_arch.exe"

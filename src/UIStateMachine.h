@@ -171,6 +171,8 @@ typedef struct {
     InstrumentSettings *inst;        /* GLOBAL's instrument settings (ui_sm_attach_instrument; NULL: a private copy) */
     uint8_t hold;                    /* the button held as a modifier, BTN_HOME / BTN_SAVE, for the hold strip (the
                                       * caller sets it UI_HOLD_MS after the press, ui_sm_set_hold); BTN_COUNT: none */
+    uint8_t key_hold;                /* HOLD is on for the focused layer (HOME + PLAY; the caller sets it) */
+    uint8_t undo_n;                  /* mutations HOME + SAVE can take back on the focused layer (the caller sets it) */
     uint8_t theme;                   /* GLOBAL > THEME, UITHEME_*: a setting of the instrument, not of a performance
                                       * (no preset load changes it) */
     UiSlotQuery slot_query;          /* ui_sm_attach_store; NULL: slots read UISLOT_UNKNOWN */

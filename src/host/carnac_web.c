@@ -141,7 +141,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #include "ui_seq_draw.c"
 #include "ui_arp_draw.c"
 #include "ui_page_draw.c"
-#include "carnac_splash.c"
+#include "undertow_splash.c"
 
 #ifndef SYNTH_VERSION
 #define SYNTH_VERSION "WEB"
@@ -156,8 +156,8 @@ uint8_t pt_state(void) { return PT_IDLE; }          /* no PERF TEST here */
 #include "hardware/synth_panel.c"
 
 /* ------------------------------------------------------------- audio --- */
-/* synth_main_fm1.c's render path: MIDI in, a 256-frame block, the MASTER level (Q15 full scale at 2^22 of the
- * codec's 2^23 at full MASTER, as on the FM1) */
+/* synth_main_fm1.c's render path: MIDI in, a 256-frame block, the MASTER level (Q15 full scale at 2^23, the
+ * codec's own, at full MASTER, as on the FM1) */
 #define REND_FRAMES 256u
 static void midi_drain(void)
 {
@@ -182,8 +182,8 @@ static void out_level(int32_t *lr, uint32_t n)
     uint32_t i;
     for (i = 0; i < n; i++) {
         v += step;
-        lr[2u * i] = (lr[2u * i] * v) >> 5;
-        lr[2u * i + 1u] = (lr[2u * i + 1u] * v) >> 5;
+        lr[2u * i] = (lr[2u * i] * v) >> 4;
+        lr[2u * i + 1u] = (lr[2u * i + 1u] * v) >> 4;
     }
     out_vol = tgt;
 }
@@ -215,7 +215,7 @@ static void boot(void)
 {
     uint32_t k;
     palette_set(1);
-    carnac_splash(SYNTH_VERSION, settings_theme());
+    undertow_splash(SYNTH_VERSION, settings_theme());
     splash_t0 = fm1_ms;
     synth_init();
     ui_sm_init(&sm, &perf_state, &engine_state[0], &engine_state[1], seq_lanes, &arp_state);

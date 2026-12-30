@@ -68,6 +68,7 @@
  * Reads only: the UI registers, the patches and performance, the voices, the clock. Integer only. */
 
 #include <stddef.h>                          /* offsetof (the MOD page's destination table) */
+#include "dsp/drift.h"
 #include "dsp/attacks.h"                     /* STRIKE: the attack outline on the OSCMIXER page */
 #include "dsp/pcm_osc.h"                     /* a PCM wave's name and picture on the OSC / OSCMIXER pages */
 /* ----------------------------------------------------------- colours --- */
@@ -2514,16 +2515,30 @@ __attribute__((noinline)) static void page_draw(UIStateMachine *sm, uint32_t for
  * every frame while held (the page under it may redraw); its going redraws the page. */
 #define PU_HOLD_Y 214
 #define PU_HOLD_H 26
+#define PU_HOME_H 76                     /* HOME's: DRIFT, HOLD, MUTATE and UNDO over the layers (Carnac Drift) */
 
 static void pu_draw_hold(const UIStateMachine *sm)
 {
     static const char *const KIND[UISAVE_COUNT] = {"ARP", "SEQ", "PATCH", "PERF"};
     char l[24], r[24];
     uint16_t lc, rc;
-    int32_t y = 9;
-    cv_begin(240, PU_HOLD_H, SQC(BG));
-    pu_hewn(1, 1, 238, PU_HOLD_H - 2, 4217u, SQC(MID), 0);
+    int32_t y = 9, h = sm->hold == BTN_HOME ? PU_HOME_H : PU_HOLD_H;
+    cv_begin(240, h, SQC(BG));
+    pu_hewn(1, 1, 238, h - 2, 4217u, SQC(MID), 0);
     if (sm->hold == BTN_HOME) {
+        int32_t i, on = ((int32_t)drift_amount * 24 + 126) / 127;
+        sq_rune(10, 9, "KNOB1 DRIFT", SQC(TEXT), 0);
+        if (drift_amount) pu_num(r, (int32_t)drift_amount, 0u, 1u);
+        else pu_cat(r, "OFF");
+        sq_rune(230 - sq_rune_w(r, 0), 9, r, drift_amount ? SQC(TEXT) : SQC(MID), 0);
+        for (i = 0; i < 24; i++)                     /* its level, a row of small stones */
+            cv_rect(98 + i * 4, i < on ? 9 : 13, 3, i < on ? 8 : 4, i < on ? SQC(TEXT) : SQC(DIM));
+        pu_cat(pu_cat(l, "PLAY HOLD "), sm->key_hold ? "ON" : "OFF");
+        sq_rune(10, 25, l, sm->key_hold ? SQC(TEXT) : SQC(MID), 0);
+        sq_rune(230 - sq_rune_w("REC MUTATE", 0), 25, "REC MUTATE", SQC(TEXT), 0);
+        pu_num(pu_cat(l, "SAVE UNDO "), (int32_t)sm->undo_n, 0u, 1u);
+        sq_rune(10, 41, l, sm->undo_n ? SQC(TEXT) : SQC(DIM), 0);
+        y = 59;
         uint8_t l2 = (uint8_t)(sm->s.active_synth_layer == 1u), singl = (uint8_t)(sm->perf->perf_mode == PERF_SINGL_SYNTH);
         pu_cat(l, "< OCT-  L1");
         pu_cat(r, "L2  OCT+ >");
@@ -2543,7 +2558,7 @@ static void pu_draw_hold(const UIStateMachine *sm)
     }
     sq_rune(10, y, l, lc, 0);
     sq_rune(230 - sq_rune_w(r, 0), y, r, rc, 0);
-    cv_blit(0, PU_HOLD_Y);
+    cv_blit(0, 240 - h);
 }
 
 static void ui_screen_draw(UIStateMachine *sm, const MaqSeq *q, const CarpSeq *a, uint32_t force)

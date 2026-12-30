@@ -9,6 +9,7 @@
  * pt_state / PT_RUN, and every synth source (src/dsp, UIStateMachine.c). */
 #include "perf_test.h"
 #include "hardware/mem_section.h"             /* SYNTH_POOL */
+#include "dsp/drift.h"                        /* DRIFT: HOME + KNOB 1 */
 
 /* ---------------------------------------------------------- the store --- */
 /* The instrument's settings across a power cycle: the THEME (GLOBAL > THEME, UIStateMachine.theme; 2026-10-16),
@@ -34,10 +35,10 @@ typedef struct {
     uint8_t theme;                                  /* UITHEME_* */
     uint8_t master_tune, vel_curve, clock_out;      /* InstrumentSettings (ver 2) */
     SetInst inst;                                   /* set_inst (ver 3) */
-    uint8_t rsv[1];
+    uint8_t drift;                                  /* DRIFT (Carnac OS leaves it 0 and ignores it: same version) */
 } SynSettings;
 PS_STATIC_ASSERT(sizeof(SynSettings) == 16u, "SynSettings: the record in flash");
-#define SET_N (4u + sizeof(SetInst))                /* the settings compared: theme, tune, curve, clock out, set_inst */
+#define SET_N (5u + sizeof(SetInst))                /* the settings compared: theme, tune, curve, clock out, DRIFT, set_inst */
 static SetInst set_inst = {{0u, 1u}, 0u, 0u, 2u, CLKSRC_INTERNAL};   /* perf_defaults' */
 static uint8_t set_saved[SET_N];                    /* what flash holds (0xFF: nothing yet, settings_load) */
 static uint32_t set_changed_ms;
@@ -83,7 +84,8 @@ static void settings_now(uint8_t s[SET_N])
     s[1] = instrument.master_tune;
     s[2] = instrument.vel_curve;
     s[3] = instrument.clock_out;
-    memcpy(&s[4], &set_inst, sizeof set_inst);
+    s[4] = drift_amount;
+    memcpy(&s[5], &set_inst, sizeof set_inst);
 }
 
 /* the stored settings, when valid: 1 */
@@ -116,6 +118,8 @@ static void settings_load(void)
         if (r.ver >= 3u && r.inst.midi_ch[0] < 16u && r.inst.midi_ch[1] < 16u && r.inst.cc1 <= VAL_MAX &&
             r.inst.cc2 <= VAL_MAX && r.inst.bend <= VAL_MAX && r.inst.clk < CLKSRC_COUNT)
             set_inst = r.inst;
+        if (r.drift <= VAL_MAX)
+            drift_amount = r.drift;
         settings_now(set_saved);
     }
 }
@@ -146,6 +150,7 @@ static void settings_tick(void)
     r.master_tune = now[1];
     r.vel_curve = now[2];
     r.clock_out = now[3];
+    r.drift = now[4];
     r.inst = set_inst;
     if (st_save(OBJ_SET, &r, sizeof r) == 0)
         memcpy(set_saved, now, sizeof now);         /* (a failed save retries SET_SAVE_MS later) */
@@ -167,6 +172,7 @@ static WholePerformance syn_perf_load SYNTH_POOL;   /* a performance being loade
 static uint8_t syn_perf_req;                        /* 1: a performance load waits for the main loop (syn_perf_tick) */
 
 static UIStateMachine sm;
+static void hold_release_all(void);                 /* HOLD (below): a performance load lets the held notes go */
 
 static uint8_t syn_slot_used(uint8_t target, uint8_t slot)
 {
@@ -272,6 +278,7 @@ static void syn_perf_tick(void)
     ok = (uint8_t)(ps_perf_read(sm.load_slot, &syn_perf_load) == 0 || factory_perf(sm.load_slot, &syn_perf_load) == 0);
     syn_lock();
     if (ok) {
+        hold_release_all();                         /* (on the channels they were played on) */
         perf_state = syn_perf_load.perf;
         settings_apply(&perf_state);                /* the instrument's MIDI channels, CLOCK SOURCE .. */
         engine_state[0] = syn_perf_load.engine[0];
@@ -348,6 +355,153 @@ static void keys_release(void)
         }
 }
 
+/* HOLD (Carnac Drift; HOME + PLAY): the keys' notes ring on after the keys, for the channel (so the layer) it was
+ * switched on with; the first key of the next chord lets the last one go. The other layer plays as ever, so a held
+ * drone leaves the hands free. Independent of the ARP page's LATCH. */
+#define HOLD_MAX 16u
+static struct { uint8_t note, ch; } hold_list[HOLD_MAX];
+static uint8_t hold_n;
+static uint16_t hold_mask;                          /* the channels HOLD is on for */
+
+static void hold_release(uint32_t ch)               /* ch 16: every channel */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < hold_n; i++)
+        if (ch >= 16u || hold_list[i].ch == ch)
+            synth_midi_3((uint8_t)(0x80u | hold_list[i].ch), hold_list[i].note, 0);
+        else
+            hold_list[n++] = hold_list[i];
+    hold_n = (uint8_t)n;
+}
+static void hold_release_all(void) { hold_release(16u); }
+
+static void hold_toggle(void)
+{
+    uint32_t ch = ui_sm_key_channel(&sm) & 15u;
+    hold_mask ^= (uint16_t)(1u << ch);
+    if (!((hold_mask >> ch) & 1u))
+        hold_release(ch);
+}
+
+/* a key on ch goes down: the chord before it goes, once no key of it is down any more */
+static void hold_key_down(uint32_t ch)
+{
+    uint32_t k;
+    if (!((hold_mask >> ch) & 1u))
+        return;
+    for (k = 0; k < NKEYS; k++)
+        if (key_note[k] != NOTE_NONE && key_ch[k] == ch)
+            return;
+    hold_release(ch);
+}
+
+/* a key's note comes up: 1 when HOLD keeps it (no note-off) */
+static uint32_t hold_key_up(uint32_t ch, uint8_t note)
+{
+    uint32_t i;
+    if (!((hold_mask >> ch) & 1u))
+        return 0;
+    for (i = 0; i < hold_n; i++)
+        if (hold_list[i].ch == ch && hold_list[i].note == note)
+            return 1;
+    if (hold_n >= HOLD_MAX)
+        return 0;
+    hold_list[hold_n].ch = (uint8_t)ch;
+    hold_list[hold_n++].note = note;
+    return 1;
+}
+
+/* MUTATE (Carnac Drift; HOME + REC): a few of the focused layer's settings move a little, at random, inside ranges
+ * that keep the patch playable (never the waves, octaves, routing or a source). HOME + SAVE takes the last one back,
+ * UNDO_MAX deep. Loading a patch or a performance empties the list: there is nothing of the old sound to go back to. */
+#define UNDO_MAX 8u
+static EngineState undo_state[UNDO_MAX] SYNTH_POOL;
+static uint8_t undo_layer[UNDO_MAX], undo_load[UNDO_MAX], undo_count;
+static uint32_t mut_rng = 0x6D2B79F5u;
+
+static uint32_t mut_rand(uint32_t n)
+{
+    mut_rng = mut_rng * 1664525u + 1013904223u;
+    return (mut_rng >> 16) % n;
+}
+
+typedef struct { uint8_t off, span, lo, hi; } MutParam;
+#define MU_(f, span, lo, hi) {(uint8_t)offsetof(EngineState, f), span, lo, hi}
+static const MutParam MUT[] = {
+    MU_(osc[0].scan, 24, 0, 127), MU_(osc[1].scan, 24, 0, 127), MU_(osc[0].scan_mod_amt, 16, 0, 110),
+    MU_(osc[1].scan_mod_amt, 16, 0, 110), MU_(osc[1].fine, 4, 52, 76), MU_(oscmix.balance, 16, 16, 112),
+    MU_(oscmix.xmod_amt, 12, 0, 100), MU_(oscmix.sub_level, 14, 0, 100), MU_(oscmix.spread, 16, 0, 110),
+    MU_(oscmix.noise_level, 8, 0, 60), MU_(filter[0].cutoff, 14, 30, 120), MU_(filter[1].cutoff, 14, 30, 120),
+    MU_(filter[0].resonance, 14, 0, 98), MU_(filter[1].resonance, 14, 0, 98), MU_(filter[0].morph, 12, 0, 127),
+    MU_(filter[0].mod_amt, 14, 0, 110), MU_(filter[0].drive, 14, 0, 100), MU_(fltmix.balance, 14, 16, 112),
+    MU_(env[0].attack, 12, 0, 104), MU_(env[0].release, 12, 10, 112), MU_(env[1].attack, 14, 0, 104),
+    MU_(env[1].decay, 14, 16, 116), MU_(env[1].sustain, 16, 0, 127), MU_(lfo[0].rate, 14, 2, 100),
+    MU_(lfo[1].rate, 14, 2, 100), MU_(lfo[2].rate, 14, 2, 100), MU_(amp.drive, 10, 0, 80),
+    MU_(amp.delay_send, 14, 0, 100), MU_(amp.reverb_send, 14, 0, 116), MU_(analog, 14, 0, 110),
+};
+#define MUT_N (sizeof MUT / sizeof MUT[0])
+
+static uint32_t undo_left(uint32_t layer)           /* the mutations of this layer's sound at the top of the list */
+{
+    uint32_t n = 0, i = undo_count;
+    while (i > 0u && undo_layer[i - 1u] == layer && undo_load[i - 1u] == engine_load_count[layer]) {
+        i--;
+        n++;
+    }
+    return n;
+}
+
+static void mutate(void)
+{
+    uint32_t l = sm.s.active_synth_layer, i, picks = 6u;
+    uint8_t *e = (uint8_t *)&engine_state[l];
+    if (undo_count > 0u && !undo_left(l))
+        undo_count = 0u;                            /* the other layer's, or a sound that is gone */
+    if (undo_count >= UNDO_MAX) {                   /* full: the oldest goes */
+        for (i = 1u; i < UNDO_MAX; i++) {
+            undo_state[i - 1u] = undo_state[i];
+            undo_layer[i - 1u] = undo_layer[i];
+            undo_load[i - 1u] = undo_load[i];
+        }
+        undo_count = UNDO_MAX - 1u;
+    }
+    undo_state[undo_count] = engine_state[l];
+    undo_layer[undo_count] = (uint8_t)l;
+    undo_load[undo_count++] = engine_load_count[l];
+    mut_rng ^= fm1_ms;
+    while (picks--) {
+        const MutParam *m = &MUT[mut_rand(MUT_N)];
+        int32_t was = e[m->off], v = was + (int32_t)mut_rand(2u * m->span + 1u) - (int32_t)m->span;
+        int32_t lo = was < m->lo ? was : m->lo, hi = was > m->hi ? was : m->hi;   /* a patch outside may stay there */
+        e[m->off] = (uint8_t)(v < lo ? lo : v > hi ? hi : v);
+    }
+}
+
+static void mutate_undo(void)
+{
+    uint32_t l = sm.s.active_synth_layer;
+    if (undo_left(l))
+        engine_state[l] = undo_state[--undo_count];
+}
+
+/* HOME held and KNOB 1 turned: DRIFT */
+static void drift_turn(int32_t d)
+{
+    int32_t v = (int32_t)drift_amount;
+    if (fm1_ms - knob_last_ms[0] < 25u)
+        d *= 4;
+    knob_last_ms[0] = fm1_ms;
+    v += d;
+    drift_amount = (uint8_t)(v < 0 ? 0 : v > (int32_t)VAL_MAX ? (int32_t)VAL_MAX : v);
+}
+
+/* HOME used as a modifier: no page change on its release, and the strip that names the jobs shows at once */
+static void home_used(void)
+{
+    home_chord = 1;
+    ui_sm_set_hold(&sm, BTN_HOME);
+}
+
 static void octave_shift(int32_t d)
 {
     int32_t o = octave + d;
@@ -371,10 +525,13 @@ static void key_edge(uint32_t k, uint32_t down)
     }
     if (down && !taken && key_note[k] == NOTE_NONE) {
         key_ch[k] = ui_sm_key_channel(&sm);         /* DUAL: the selected layer */
+        hold_key_down(key_ch[k]);
+        drift_stir(fm1_ms);
         synth_midi_3((uint8_t)(0x90u | key_ch[k]), note, key_vel());
         key_note[k] = note;
     } else if (!down && key_note[k] != NOTE_NONE) {  /* released the way it was pressed */
-        synth_midi_3((uint8_t)(0x80u | key_ch[k]), key_note[k], 0);
+        if (!hold_key_up(key_ch[k], key_note[k]))
+            synth_midi_3((uint8_t)(0x80u | key_ch[k]), key_note[k], 0);
         key_note[k] = NOTE_NONE;
     }
 }
@@ -460,6 +617,15 @@ static uint32_t panel_input(void)
                 home_held = 1;
                 home_chord = 0;
                 home_ms = fm1_ms;
+            } else if (home_held && i == B_PLAY) {
+                home_used();
+                hold_toggle();
+            } else if (home_held && i == B_REC) {
+                home_used();
+                mutate();
+            } else if (home_held && i == B_SAVE) {
+                home_used();
+                mutate_undo();
             } else if (i == B_SAVE) {               /* acts on release too, unless an OCT makes it COPY / PASTE */
                 save_held = 1;
                 save_chord = 0;
@@ -520,8 +686,15 @@ static uint32_t panel_input(void)
     if (e[EN_PRESET] && !home_held)                 /* (HOME held: a slip of the hand, not a load) */
         ui_sm_handle(&sm, UIEV_PRESET_ENC, detents8(e[EN_PRESET]));
     for (i = 0; i < 4u; i++)
-        if (e[EN_K1 + i])
-            knob_turn(i, e[EN_K1 + i]);
+        if (e[EN_K1 + i]) {
+            if (home_held) {                        /* KNOB 1 is DRIFT; the others rest (a slip of the hand) */
+                home_used();
+                if (i == 0u)
+                    drift_turn(e[EN_K1]);
+            } else {
+                knob_turn(i, e[EN_K1 + i]);
+            }
+        }
     if (sm.load_pending && !syn_perf_req)           /* the Preset Encoder's, or a PERF page link's (knob or row) */
         syn_load();
     for (i = 0; i < NKEYS; i++)
@@ -566,6 +739,13 @@ static void panel_leds(void)
         b |= 1u << B_PLAY;
     if (rec)
         b |= 1u << B_REC;
+    sm.key_hold = (uint8_t)((hold_mask >> (ui_sm_key_channel(&sm) & 15u)) & 1u);
+    sm.undo_n = (uint8_t)undo_left(sm.s.active_synth_layer);
+    if (hold_mask) {                                /* HOLD on somewhere: HOME blinks slowly */
+        b &= ~(1u << B_HOME);
+        if ((fm1_ms / 600u) & 1u)
+            b |= 1u << B_HOME;
+    }
     if (octave < 0) b |= 1u << B_OCTDN;
     if (octave > 0) b |= 1u << B_OCTUP;
     if (home_held && fm1_ms - home_ms >= UI_HOLD_MS)   /* the hold strip names what OCT- / OCT+ do */

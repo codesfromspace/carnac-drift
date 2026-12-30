@@ -84,7 +84,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--x0x", type=Path, default=Path.home() / "x0x-firmware", help="X0X checkout (LF line endings)")
     ap.add_argument("--out", type=Path, default=REPO / "build" / "fm1", help="where the package goes")
-    ap.add_argument("--release", metavar="X.Y", help="version string shown on the device (SYNTH_VERSION)")
+    ap.add_argument("--release", metavar="X.Y", help="version string shown on the device (UNDERTOW_VERSION)")
     ap.add_argument("--prof", action="store_true",
                     help="the profile build: the render times its stages (-DSYNTH_PROF, src/dsp/synth_prof.h)")
     ap.add_argument("--dsp-ram", action="store_true",
@@ -124,9 +124,9 @@ def main():
             hcrc = int.from_bytes((REPO / "src" / "dsp" / img).read_bytes()[28:32], "little")
             flags.append(f"-DPCM_WANT_HCRC{i}=0x{hcrc:08x}u")   # the waves this build ships (pcm_store_fm1.c)
         if a.release:
-            flags.append(f'-DSYNTH_VERSION="{a.release.upper()}"')
+            flags.append(f'-DUNDERTOW_VERSION="{a.release.upper()}"')
         if a.prof:
-            flags += ["-DSYNTH_PROF", '-DSYNTH_VERSION="PROF"']
+            flags += ["-DSYNTH_PROF", '-DUNDERTOW_VERSION="PROF"']
         o2 = [f if f != "-Os" else "-O2" for f in flags]
         if a.dsp_align:                                 # (JieLi's clang 4 ignores -falign-functions: LLVM's own switch)
             o2 += ["-mllvm", f"-align-all-functions={a.dsp_align.bit_length() - 1}"]
