@@ -33,10 +33,18 @@ build() {   # name, sources...: a failed build is a failed test (and its old bin
     return 1
 }
 
-build render_hash $DSP src/host/foundations_image_host.c src/host/test_render_hash.c && run render_hash "$OUT/render_hash.exe"
+# the voices summed in Carnac's order (0xAA), whose hashes these are; UNDERTOW's own split: render_split below
+build render_hash -DCORE1_VOICES=0xAAu $DSP src/host/foundations_image_host.c src/host/test_render_hash.c && run render_hash "$OUT/render_hash.exe"
 build drift src/dsp/drift.c src/host/test_drift.c && run drift "$OUT/drift.exe"
 run render_hash_core2 "$OUT/render_hash.exe" --core2
 run render_hash_core2_fail "$OUT/render_hash.exe" --core2-fail
+# UNDERTOW's split of the voices: one core and two render the same, and next to Carnac's only the last bits differ
+build render_split $DSP src/host/foundations_image_host.c src/host/test_render_hash.c &&
+    "$OUT/render_split.exe" --write --raw "$OUT/split.raw" "$OUT/split.txt" >/dev/null &&
+    "$OUT/render_hash.exe" --raw "$OUT/carnac.raw" >/dev/null
+run render_split_core2 "$OUT/render_split.exe" --core2 "$OUT/split.txt"
+run render_split_diff python3 tests/split_diff.py "$OUT/carnac.raw" "$OUT/split.raw"
+rm -f "$OUT/carnac.raw" "$OUT/split.raw"
 build voice_arch $DSP src/host/test_voice_arch.c && run voice_arch "$OUT/voice_arch.exe"
 build pcm_osc $DSP src/host/pcm_images_host.c src/host/test_pcm_osc.c && run pcm_osc "$OUT/pcm_osc.exe"
 build filter src/host/test_filter.c src/dsp/filter.c && run filter "$OUT/filter.exe"

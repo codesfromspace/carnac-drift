@@ -582,8 +582,11 @@ typedef struct {
  * CORE1_VOICES, core 0 the rest. Half each: the clock, the sequencers and the FX run on core 0 between the runs, not
  * beside them, so a run lasts as long as the bigger set (measured 2026-10-15: 3 + 5 gave 43.5 % at 8 SINGLE voices,
  * the time of 5). Interleaved, so a few held notes (the allocator fills from the low voices) and each layer of a DUAL
- * performance (voices 0..3 and 4..7) keep both cores busy. */
-#define CORE1_VOICES 0xAAu                     /* voices 1, 3, 5, 7; core 0: 0, 2, 4, 6 */
+ * performance (voices 0..3 and 4..7) keep both cores busy. UNDERTOW: the second layer the other way round (it was 0xAA:
+ * 1, 3, 5, 7), so one voice in each layer (0 and 4: a bass under a pad, two drones) is one a core, not both on core 0. */
+#ifndef CORE1_VOICES                           /* (the render hashes are Carnac's, summed its way: run_tests.sh) */
+#define CORE1_VOICES 0x5Au                     /* voices 1, 3, 4, 6; core 0: 0, 2, 5, 7 */
+#endif
 static MixBus mix_bus[2] __attribute__((aligned(64)));   /* (each bus on cache lines of its own: fx.c FX_LINE) */
 PS_STATIC_ASSERT(sizeof(MixBus) % 64u == 0u, "the buses meet at a cache line");
 /* the meters (2026-10-16, the FM1's STATS): the reverb's wet, the delay's wet, the dry left, peak |Q15| since read */

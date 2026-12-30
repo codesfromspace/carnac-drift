@@ -36,6 +36,7 @@ static int fake_wait(void)
 
 static int32_t buf[128 * 2];
 static uint32_t h;
+static FILE *raw;                    /* --raw FILE: the samples too (tests/split_diff.py compares two builds') */
 static FILE *golden;
 static int writing, fails, lines;
 
@@ -61,6 +62,7 @@ static void hrender(uint32_t frames, uint32_t block)
     while (frames) {
         uint32_t n = frames < block ? frames : block;
         synth_render_q15(buf, n);
+        if (raw) fwrite(buf, sizeof buf[0], 2 * n, raw);
         for (uint32_t i = 0; i < 2 * n; i++) { h ^= (uint32_t)buf[i]; h *= 16777619u; }
         frames -= n;
     }
@@ -107,6 +109,7 @@ int main(int argc, char **argv)
     char line[128];
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--write") == 0) writing = 1;
+        else if (strcmp(argv[i], "--raw") == 0 && i + 1 < argc) raw = fopen(argv[++i], "wb");
         else if (strcmp(argv[i], "--core2") == 0) synth_set_core2(fake_run, fake_wait);
         else if (strcmp(argv[i], "--core2-fail") == 0) { fake_fails = 1; synth_set_core2(fake_run, fake_wait); }
         else path = argv[i];
@@ -192,6 +195,7 @@ int main(int argc, char **argv)
         }
 
     fclose(golden);
+    if (raw) fclose(raw);
     if (writing)
         printf("wrote %d lines to %s\n", lines, path);
     else if (fails)
