@@ -509,7 +509,9 @@ static const uint8_t FV_ZAP[] = {
 
 /* ============================================ UNDERTOW: dark drones ============================================ */
 /* Carnac Drift's own (2026-12-30), slots 32..39: made to be held (HOME + PLAY) and left to DRIFT. Low, slow, nothing
- * bright; each still gives the MOD WHEEL a job. Not yet heard on the device. */
+ * bright; each still gives the MOD WHEEL a job. The four that lie under a performance are one gliding voice, and the
+ * pads over them one playhead a voice: with four voices of four playheads each the FM1 shed voices (measured on the
+ * emulator, FM1_STRICT). Not yet heard on the device. */
 
 /* ---- 32 BLACK PEAT: SPREAD Foundations SAW two octaves down over a sine sub, a nearly closed MS-20 that a slewed
  * random LFO3 leans on, into TAPE. WHEEL: the filter opens. */
@@ -528,9 +530,8 @@ static const uint8_t FV_BLACKPEAT[] = {
 static const uint8_t FV_SUNKEN[] = {
     V_(arch, VARCH_SPREAD),
     V_OSC(0, W_CHOIR, 10, -1), V_(osc[0].scan_mod_src, MSRC_MODSLOT1), V_(osc[0].scan_mod_amt, 70),
-    V_(oscmix.spread, 74),
     V_FLT(0, SH2, 26, 0, 58, 22, 0), V_KT(0, 40),
-    V_ENV(0, 92, 100, 122, 108),
+    V_ENV(0, 92, 100, 122, 102),
     V_LFO(0, L_SINE, 4), V_SLOT(0, LFO1, ADD, MODWHEEL, 40),
     V_AMP(6, TAPE, 20, 96), V_(analog, 44),
     V_END};
@@ -608,9 +609,8 @@ static const uint8_t FV_TWINEAR[] = {
 static const uint8_t FV_LASTLIGHT[] = {
     V_(arch, VARCH_SPREAD),
     V_OSC(0, W_MOONSONG, 14, 0), V_(osc[0].scan_mod_src, MSRC_MODSLOT1), V_(osc[0].scan_mod_amt, 80),
-    V_(oscmix.spread, 60),
     V_FLT(0, SH2, 10, 0, 70, 20, 0), V_KT(0, 50),
-    V_ENV(0, 98, 100, 116, 110),
+    V_ENV(0, 98, 100, 116, 102),
     V_LFO(0, L_SINE, 7), V_SLOT(0, LFO1, ADD, MODWHEEL, 44),
     V_(amp.pan_mod_src, MSRC_LFO2), V_(amp.pan_mod_depth, 26), V_LFO(1, L_TRI, 14),
     V_AMP(0, SOFT, 40, 104), V_(analog, 36),
@@ -662,13 +662,13 @@ static const FactoryVoice FV_TAB[FP_N] = {
  FV_ROW("LITHIC CHIME",   FV_CHIME,      POLY_RESET,  0,                        0,  CELESTIAL,108, 40, 20, 71, 50, TAPE, FV_PP(1, 16), 36, 0),
  FV_ROW("ANTLER CLAV",    FV_CLAV,       POLY_REUSE,  0,                        0,  SPRING,    60, 50,  4, 55, 40, TAPE, FV_PP(1, 24), 40, 0),
  FV_ROW("SPIRIT ZAP",     FV_ZAP,        POLY_RESET,  0,                        0,  SPRING,    70, 50,  4, 71, 80, TAPE, FV_PP(1, 30), 60, 0),
- FV_ROW("BLACK PEAT",     FV_BLACKPEAT,  POLY_REUSE,  0,                        0,  TUMULUS,  122, 84, 30, 87, 60, TAPE, FV_PP(1, 14), 84, 0),
+ FV_ROW("BLACK PEAT",     FV_BLACKPEAT,  MONO_LEGATO, FV_GLIDE(CONST_TIME, 60), 0,  TUMULUS,  122, 84, 30, 87, 60, TAPE, FV_PP(1, 14), 84, 0),
  FV_ROW("SUNKEN CHOIR",   FV_SUNKEN,     POLY_REUSE,  0,                        0,  TUMULUS,  124, 80, 40, 87, 56, TAPE, FV_PP(1, 16), 80, 0),
  FV_ROW("IRON HUM",       FV_IRONHUM,    POLY_REUSE,  0,                        0,  DOLMEN,   116, 80, 20, 79, 50, BBD,  FV_PP(1, 16), 70, 0),
- FV_ROW("BARROW WIND",    FV_BARROWWIND, POLY_REUSE,  0,                        0,  TUMULUS,  124, 76, 40, 87, 60, TAPE, FV_PP(1, 18), 90, 0),
- FV_ROW("SLOW ROT",       FV_SLOWROT,    POLY_REUSE,  0,                        0,  TUMULUS,  120, 84, 30, 87, 56, TAPE, FV_PP(1, 14), 96, 0),
+ FV_ROW("BARROW WIND",    FV_BARROWWIND, MONO_LEGATO, FV_GLIDE(CONST_TIME, 60), 0,  TUMULUS,  124, 76, 40, 87, 60, TAPE, FV_PP(1, 18), 90, 0),
+ FV_ROW("SLOW ROT",       FV_SLOWROT,    MONO_LEGATO, FV_GLIDE(CONST_TIME, 60), 0,  TUMULUS,  120, 84, 30, 87, 56, TAPE, FV_PP(1, 14), 96, 0),
  FV_ROW("DEEP TOLL",      FV_DEEPTOLL,   POLY_REUSE,  0,                        0,  TUMULUS,  124, 74, 40, 79, 70, TAPE, FV_PP(1, 16), 80, 0),
- FV_ROW("TWIN EAR",       FV_TWINEAR,    POLY_REUSE,  0,                        0,  TUMULUS,  118, 84, 20, 87, 40, TAPE, FV_PP(0, 14), 70, 0),
+ FV_ROW("TWIN EAR",       FV_TWINEAR,    MONO_LEGATO, FV_GLIDE(CONST_TIME, 60), 0,  TUMULUS,  118, 84, 20, 87, 40, TAPE, FV_PP(0, 14), 70, 0),
  FV_ROW("LAST LIGHT",     FV_LASTLIGHT,  POLY_REUSE,  0,                        0,  CELESTIAL,122, 70, 40, 87, 64, TAPE, FV_PP(1, 18), 76, 0),
 };
 #undef FV_ROW
