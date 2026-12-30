@@ -577,16 +577,28 @@ typedef struct {
     float mix[RENDER_PASS_FRAMES][MIX_N];
 } MixBus;
 
-/* The voices are split into two fixed sets, each summed into its own bus, and the two buses are added in one order:
- * so one core or two render the same sums (float addition depends on its order). Core 1 takes the set in
- * CORE1_VOICES, core 0 the rest. Half each: the clock, the sequencers and the FX run on core 0 between the runs, not
- * beside them, so a run lasts as long as the bigger set (measured 2026-10-15: 3 + 5 gave 43.5 % at 8 SINGLE voices,
- * the time of 5). Interleaved, so a few held notes (the allocator fills from the low voices) and each layer of a DUAL
- * performance (voices 0..3 and 4..7) keep both cores busy. UNDERTOW: the second layer the other way round (it was 0xAA:
- * 1, 3, 5, 7), so one voice in each layer (0 and 4: a bass under a pad, two drones) is one a core, not both on core 0. */
-#ifndef CORE1_VOICES                           /* (the render hashes are Carnac's, summed its way: run_tests.sh) */
-#define CORE1_VOICES 0x5Au                     /* voices 1, 3, 4, 6; core 0: 0, 2, 5, 7 */
+/* The voices are split into two sets, each summed into its own bus, and the two buses are added in one order: so one
+ * core or two render the same sums (float addition depends on its order). Half each: the clock, the sequencers and the
+ * FX run on core 0 between the runs, not beside them, so a run lasts as long as the bigger set (measured 2026-10-15:
+ * 3 + 5 gave 43.5 % at 8 SINGLE voices, the time of 5).
+ * UNDERTOW: the sets are made for each run (core1_set), the voices that sound dealt out in turn. Carnac's were fixed
+ * (0xAA: core 1 has 1, 3, 5, 7), so one voice in each layer, 0 and 2 or 0 and 4 (a mono bass under a pad), were both on
+ * core 0 while core 1 idled. A voice may move between runs: nothing it uses belongs to a core, and core 0 already
+ * starts and stops core 1's. -DCORE1_VOICES=0xAAu: Carnac's sets, which its render hashes need (run_tests.sh). */
+static uint32_t core1_set(void)
+{
+#if defined(CORE1_VOICES)
+    return CORE1_VOICES;
+#else
+    uint32_t set = 0, turn = 0;
+    for (uint32_t v = 0; v < POLYPHONY_VOICES; v++) {
+        if (voice_is_free(&poly_bank[v])) continue;    /* silent, and only an event wakes it: that ends the run */
+        set |= turn << v;
+        turn ^= 1u;
+    }
+    return set;
 #endif
+}
 static MixBus mix_bus[2] __attribute__((aligned(64)));   /* (each bus on cache lines of its own: fx.c FX_LINE) */
 PS_STATIC_ASSERT(sizeof(MixBus) % 64u == 0u, "the buses meet at a cache line");
 /* the meters (2026-10-16, the FM1's STATS): the reverb's wet, the delay's wet, the dry left, peak |Q15| since read */
@@ -596,7 +608,8 @@ static volatile uint8_t fx_one_core;                /* 1: the reverb's back on c
 void synth_fx_one_core(int on) { fx_one_core = (uint8_t)(on != 0); }
 static int (*core2_run)(void (*fn)(uint32_t), uint32_t arg);
 static int (*core2_wait)(void);
-static uint32_t core1_from, core1_to;          /* the run core 1 renders (set before it is handed the job) */
+static uint32_t core1_from, core1_to;          /* the run core 1 renders (set before it is handed the job) ... */
+static uint32_t core1_voices;                  /* ... and its voices in it */
 
 void synth_set_core2(int (*run)(void (*fn)(uint32_t), uint32_t arg), int (*wait)(void))
 {
@@ -661,7 +674,7 @@ static void render_voice_run(MixBus *bus, uint32_t set, uint32_t from, uint32_t 
 static void core1_job(uint32_t arg)
 {
     (void)arg;
-    render_voice_run(&mix_bus[1], CORE1_VOICES & ((1u << POLYPHONY_VOICES) - 1u), core1_from, core1_to);
+    render_voice_run(&mix_bus[1], core1_voices, core1_from, core1_to);
 }
 
 /* the effects' buffers for one pass, and core 1's job on them: the reverb's back (fx_reverb_back: the tank) */
@@ -684,8 +697,10 @@ static void voices_up_to(uint32_t frame)
     uint32_t all = (1u << POLYPHONY_VOICES) - 1u;
     core1_from = voices_done;
     core1_to = frame;
+    uint32_t c1 = core1_set() & all;         /* dealt once, before core 1 starts */
+    core1_voices = c1;
     int on2 = core2_run && core2_run(core1_job, 0u);       /* core 1 starts on its set ... */
-    render_voice_run(&mix_bus[0], all & ~CORE1_VOICES, voices_done, frame);   /* ... while core 0 renders its own */
+    render_voice_run(&mix_bus[0], all & ~c1, voices_done, frame);   /* ... while core 0 renders its own */
     if (!on2 || core2_wait())
         core1_job(0u);                         /* one core (or the second failed): here */
     voices_done = frame;

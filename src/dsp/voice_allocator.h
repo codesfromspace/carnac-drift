@@ -37,7 +37,7 @@ typedef struct {
 } ModFnState;
 
 /* aligned (so padded) to a 64-byte cache line (2026-10-16): the two cores render alternate voices (synth_runtime.c
- * CORE1_VOICES), so no line holds two cores' voices (a precaution, as X0X's mailbox: fx.c FX_LINE) */
+ * core1_set), so no line holds two cores' voices (a precaution, as X0X's mailbox: fx.c FX_LINE) */
 typedef struct __attribute__((aligned(64))) {
     WavetableOsc osc1;
     WavetableOsc osc2;

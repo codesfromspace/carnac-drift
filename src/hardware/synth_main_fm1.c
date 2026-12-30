@@ -866,7 +866,7 @@ static void fm1_main(void)
 #if !defined(SYNTH_PROF)                            /* the profile build: one core (its stage counters are shared) */
     if (!plat_cpu2_barred() && !bootguard.failed && plat_cpu2_set(1) == 0)
         synth_set_core2(plat_cpu2_run, plat_cpu2_wait);   /* the second core renders half the voices (synth_runtime.c
-                                                     * CORE1_VOICES). Started at power-on, before the audio and the
+                                                     * core1_set). Started at power-on, before the audio and the
                                                      * timers, as X0X / Melodee start it (later, it does not reach
                                                      * its entry); barred after a crash beside it or a failed boot:
                                                      * one core, the same sound */
