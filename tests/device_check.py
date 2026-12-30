@@ -93,7 +93,7 @@ for chip in ("p25q80", "uc25hq80"):
     keys, t = "3000:PLAY,3100:PLAY^", 4000
     pages = ("HOME", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "ARP", "SEQ")
     for b in pages:
-        keys += f",{t}:{b},{t + 100}:{b}^,{t + 500}:HOME,{t + 700}:OCT+,{t + 800}:OCT+^,{t + 2500}:HOME^"
+        keys += f",{t}:{b},{t + 100}:{b}^,{t + 500}:HOME,{t + 2500}:HOME^"
         t += 3000
     film = d / "film"
     film.mkdir(exist_ok=True)
